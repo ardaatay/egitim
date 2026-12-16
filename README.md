@@ -14,11 +14,12 @@ Sonra tarayıcıda `http://localhost:8123` adresini aç. Dersler yerelde de Supa
 
 ```text
 index.html               uygulama kabuğu
-assets/app.js            sayfalar, Markdown, sorular, giriş sayfası
+assets/app.js            sayfalar, Markdown, sorular, giriş ve davet sayfaları
 assets/sync.js           üyelik (Supabase Auth), korumalı içerik (Storage), ilerleme senkronizasyonu
 assets/terminal.js       tarayıcıda Linux (v86 + Buildroot, seri konsol)
 assets/linux/            Linux çekirdek görüntüsü
-supabase/sema.sql        ilerleme tablosu, RLS ve depolama kuralları
+supabase/sema.sql        ilerleme ve yöneticiler tabloları, RLS ve depolama kuralları
+supabase/functions/davet Edge Function: sitedeki "Davet gönder" sayfasının arka ucu (sadece yöneticiler)
 supabase/KURULUM.md      Supabase kurulumu ve kullanıcı davet etme
 ```
 

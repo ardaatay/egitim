@@ -36,3 +36,21 @@ on conflict (id) do update set public = false;
 drop policy if exists "üyeler dersleri okur" on storage.objects;
 create policy "üyeler dersleri okur" on storage.objects
   for select to authenticated using (bucket_id = 'dersler');
+
+-- 3) Yöneticiler: sitede "Davet gönder" sayfasını görebilen ve davet atabilen kullanıcılar.
+-- Kendini eklemek için (e-postanı yaz):
+--   insert into public.yoneticiler (user_id) select id from auth.users where email = 'ad@ornek.com' on conflict do nothing;
+create table if not exists public.yoneticiler (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  eklenme timestamptz not null default now()
+);
+
+alter table public.yoneticiler enable row level security;
+
+-- Kullanıcı sadece kendi satırını görebilir (arayüz menüyü göstermek için bakar). Ekleme/silme sadece panelden ya da SQL ile.
+drop policy if exists "kendi yöneticiliğini görür" on public.yoneticiler;
+create policy "kendi yöneticiliğini görür" on public.yoneticiler
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+revoke all on public.yoneticiler from anon, authenticated;
+grant select on public.yoneticiler to authenticated;

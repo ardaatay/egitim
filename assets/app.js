@@ -314,6 +314,51 @@
     document.getElementById("girisGeri").addEventListener("click", () => { f2.hidden = true; f1.hidden = false; mesaj(""); });
   }
 
+  // ---------- yönetim: davet gönderme (sadece yoneticiler tablosundaki kullanıcılar) ----------
+  const tarih = (t) => (t ? new Date(t).toLocaleString("tr-TR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+  function uyeDurumu(u) {
+    if (u.sonGiris) return `<span class="etiket ok">üye</span> <small>son giriş ${esc(tarih(u.sonGiris))}</small>`;
+    if (u.davet) return `<span class="etiket">davet bekliyor</span> <small>${esc(tarih(u.davet))}</small>`;
+    return `<span class="etiket">${u.onayli ? "üye" : "onaysız"}</span>`;
+  }
+  async function davetPage() {
+    setCrumbs([{ text: "Kurslar", href: "#/" }, { text: "Davet gönder" }]);
+    if (!(await window.Uyelik.yoneticiMi())) {
+      app.innerHTML = `<div class="wrap empty"><p>Bu sayfa sadece yöneticilere açık.</p><p><a href="#/">Ana sayfaya dön</a></p></div>`;
+      return;
+    }
+    app.innerHTML = `<div class="wrap giris davet"><section class="hero"><h1>Davet gönder</h1>
+      <p>Davet ettiğin kişiye bir e-posta gider. İlk girişini o e-postadaki bağlantıyla yapar; sonraki girişlerde sitede e-postasını yazarak girer.</p></section>
+      <form class="giris-form" id="davetForm">
+        <label for="davetEposta">E-posta</label>
+        <input id="davetEposta" type="email" autocomplete="off" required placeholder="ad@ornek.com">
+        <button class="btn primary" type="submit">Davet gönder</button>
+      </form>
+      <p class="giris-mesaj" id="davetMesaj" role="status"></p>
+      <h2>Üyeler ve davetler</h2>
+      <div id="uyeListe" class="uye-liste"><p class="giris-mesaj">Yükleniyor…</p></div></div>`;
+    const mesaj = (t, hata) => { const m = document.getElementById("davetMesaj"); m.textContent = t; m.classList.toggle("hata", !!hata); };
+    async function listele() {
+      const el = document.getElementById("uyeListe"); if (!el) return;
+      try {
+        const uyeler = await window.Yonetim.uyeler();
+        el.innerHTML = uyeler.length
+          ? `<ul>${uyeler.map((u) => `<li><strong>${esc(u.eposta)}</strong><span>${uyeDurumu(u)}</span></li>`).join("")}</ul>`
+          : `<p class="giris-mesaj">Henüz kimse yok.</p>`;
+      } catch (err) { el.innerHTML = `<p class="giris-mesaj hata">${esc(err.message)}</p>`; }
+    }
+    const f = document.getElementById("davetForm");
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("davetEposta"), b = f.querySelector("button");
+      b.disabled = true; mesaj("Gönderiliyor…");
+      try { const r = await window.Yonetim.davetEt(input.value); mesaj(`Davet gönderildi: ${r.eposta}`); input.value = ""; listele(); }
+      catch (err) { mesaj(err.message, true); }
+      finally { b.disabled = false; }
+    });
+    listele();
+  }
+
   const uyeBtn = document.getElementById("uyeBtn");
   const uyeMenu = document.getElementById("uyeMenu");
   function uyeArayuzu() {
@@ -323,6 +368,9 @@
     uyeBtn.textContent = (k.email || "?")[0].toUpperCase();
     uyeBtn.title = k.email;
     document.getElementById("uyeEposta").textContent = k.email;
+    const davetLink = document.getElementById("uyeDavet");
+    davetLink.hidden = true;
+    window.Uyelik.yoneticiMi().then((y) => { if (window.Uyelik.kullanici()?.id === k.id) davetLink.hidden = !y; });
   }
   function durumGoster(d) {
     const el = document.getElementById("uyeDurum"); if (el) { el.textContent = d.mesaj; el.classList.toggle("hata", d.tur === "hata"); }
@@ -330,6 +378,7 @@
   }
   uyeBtn.addEventListener("click", () => { uyeMenu.hidden = !uyeMenu.hidden; durumGoster(window.Ilerleme.durum()); });
   document.addEventListener("click", (e) => { if (!uyeMenu.hidden && !e.target.closest("#uyeMenu, #uyeBtn")) uyeMenu.hidden = true; });
+  document.getElementById("uyeDavet").addEventListener("click", () => { uyeMenu.hidden = true; });
   document.getElementById("uyeCikis").addEventListener("click", async () => { uyeMenu.hidden = true; await window.Uyelik.cikis(); });
   window.addEventListener("senkron-durum", (e) => durumGoster(e.detail));
   window.addEventListener("oturum-degisti", () => { uyeArayuzu(); route(); });
@@ -339,6 +388,7 @@
     const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
     try {
       if (parts.length === 0) return homePage();
+      if (parts[0] === "davet") return;
       const course = await fetchJSON(`courses/${parts[0]}/course.json`);
       const side = document.getElementById("side");
       if (side) side.outerHTML = sidebarHTML(parts[0], course, parts[1] || null);
@@ -358,7 +408,8 @@
     uyeArayuzu();
     if (!window.Uyelik.kullanici()) { loginPage(); window.scrollTo(0, 0); return; }
     try {
-      if (parts.length === 0) await homePage();
+      if (parts.length === 1 && parts[0] === "davet") await davetPage();
+      else if (parts.length === 0) await homePage();
       else if (parts.length === 1) await coursePage(parts[0]);
       else await lessonPage(parts[0], parts[1]);
     } catch (err) {
