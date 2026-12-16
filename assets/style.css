@@ -279,3 +279,15 @@ a.card:hover { border-color: var(--accent); }
 .giris-form[hidden], .uye-menu[hidden] { display: none; }
 .lab-adim { margin: 8px 0 0; padding-left: 20px; }
 .lab-adim li { margin: 6px 0; }
+
+/* Yönetim: davet gönderme */
+.uye-menu .btn { justify-content: center; }
+.uye-menu .btn[hidden] { display: none; }
+.davet h2 { margin-top: 28px; font-size: 18px; }
+.uye-liste ul { list-style: none; padding: 0; margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.uye-liste li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.uye-liste li:first-child { border-top: 0; }
+.uye-liste strong { overflow-wrap: anywhere; }
+.uye-liste small { color: var(--muted); }
+.etiket { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.etiket.ok { background: var(--ok-soft); border-color: var(--ok); }

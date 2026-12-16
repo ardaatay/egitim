@@ -1,0 +1,4 @@
+# Sadece Edge Function ayarları için. Proje ayarları Supabase panelinden yönetilir.
+[functions.davet]
+# Platform, çağrıdaki kullanıcı JWT'sini fonksiyon çalışmadan önce doğrular.
+verify_jwt = true

@@ -58,6 +58,39 @@
       await senkronize().catch(() => {});
       await sb.auth.signOut();
     },
+    // Yönetici mi? (public.yoneticiler'de kendi satırı var mı). Menüdeki "Davet gönder" bağlantısı için;
+    // asıl yetki kontrolü Edge Function'da yapılır.
+    yoneticiMi() {
+      if (!kullanici) return Promise.resolve(false);
+      const uid = kullanici.id;
+      if (yoneticiOnbellek.uid !== uid) {
+        yoneticiOnbellek = {
+          uid,
+          sonuc: sb.from("yoneticiler").select("user_id").eq("user_id", uid).maybeSingle()
+            .then(({ data, error }) => !error && !!data, () => false),
+        };
+      }
+      return yoneticiOnbellek.sonuc;
+    },
+  };
+  let yoneticiOnbellek = { uid: null, sonuc: Promise.resolve(false) };
+
+  // ---------- yönetim: davet (supabase/functions/davet) ----------
+  async function davetFonksiyonu(govde) {
+    const { data, error } = await sb.functions.invoke("davet", { body: govde });
+    if (error) {
+      let mesaj = error.message;
+      try { const j = await error.context.json(); if (j?.hata) mesaj = j.hata; } catch (_) {}
+      if (/failed to send|fetch/i.test(mesaj)) mesaj = "Davet servisine ulaşılamadı. Edge Function kurulu mu? (supabase/KURULUM.md)";
+      throw new Error(mesaj);
+    }
+    return data;
+  }
+  window.Yonetim = {
+    async uyeler() { return (await davetFonksiyonu({ islem: "listele" })).uyeler; },
+    async davetEt(eposta) {
+      return davetFonksiyonu({ islem: "davet", eposta: eposta.trim(), yonlendirme: location.origin + location.pathname });
+    },
   };
 
   // ---------- korumalı içerik ----------

@@ -40,10 +40,35 @@ Ders ekleyip değiştirdikçe aynı komutu tekrar çalıştır. Kovada olup art�
 
 ## 4. Kullanıcı davet etme
 
+### Sitenin içinden (önerilen)
+
+Bir kerelik kurulum:
+
+1. **Kendini yönetici yap.** [`sema.sql`](sema.sql) dosyasını tekrar çalıştır (`yoneticiler` tablosunu oluşturur), sonra
+   SQL Editor'da kendi e-postanla şunu çalıştır:
+
+   ```sql
+   insert into public.yoneticiler (user_id) select id from auth.users where email = 'ad@ornek.com' on conflict do nothing;
+   ```
+
+2. **Edge Function'ı yükle.** [`functions/davet/index.ts`](functions/davet/index.ts) davetleri secret key ile gönderir;
+   secret key Edge Function ortamında zaten bulunur, ayrıca girmen gerekmez. İki yoldan biri:
+   - Panel > **Edge Functions > Deploy a new function > Via Editor**: adı `davet` yap, dosyanın içeriğini yapıştır, **Deploy**.
+     "Verify JWT" açık kalsın.
+   - Ya da Supabase CLI ile bu klasörde: `npx supabase functions deploy davet --project-ref xbtxahgpvzolqnuuavcu`
+
+Sonra sitede sağ üstteki hesap menüsünde **✉ Davet gönder** görünür (sadece yöneticilere). Açılan sayfada e-posta
+adresini yazıp gönderirsin; aynı sayfada üyeleri ve bekleyen davetleri de görürsün. Başka birini yönetici yapmak için
+aynı `insert` komutunu onun e-postasıyla çalıştır.
+
+### Panelden
+
 Panel > **Authentication > Users > Add user > Send invitation** ile e-posta adresini gir.
-Davet edilen kişi e-postadaki bağlantıyla ilk girişini yapar; sonraki girişlerde sitede e-postasını yazıp
-gelen bağlantı ya da kodla girer. Kullanıcıyı engellemek ya da silmek aynı ekrandan yapılır;
-silinen kullanıcının ilerleme kaydı da otomatik silinir.
+
+Her iki yolda da davet edilen kişi e-postadaki bağlantıyla ilk girişini yapar; sonraki girişlerde sitede e-postasını yazıp
+gelen bağlantı ya da kodla girer. Kullanıcıyı engellemek ya da silmek panelden (Authentication > Users) yapılır;
+silinen kullanıcının ilerleme kaydı da otomatik silinir. Davet e-postalarının dışarıya gidebilmesi için 2. adımdaki
+SMTP ayarı gerekir.
 
 ## 5. İçerik
 
