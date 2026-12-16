@@ -45,6 +45,7 @@
   // Özel kod blokları:
   //   ```terminal   -> "Terminalde çalıştır" düğmeli komut
   //   ```quiz       -> çoktan seçmeli soru (aşağıdaki biçim)
+  //   ```python     -> tarayıcıda çalışan, düzenlenebilir Python (assets/python.js); çalışmayan örnek için ```py
   //   ```lab        -> dış laboratuvar bağlantısı: 1. satır başlık, 2. satır URL, kalan açıklama
   // Alıntı "> **Dikkat:**" ile başlıyorsa uyarı rengiyle gösterilir.
   function renderMarkdown(md) {
@@ -53,6 +54,7 @@
       const lang = (info || "").trim().split(/\s+/)[0];
       if (lang === "quiz") return quizHTML(code);
       if (lang === "react") return playgroundHTML(code);
+      if (lang === "python" && window.PythonOyun) return window.PythonOyun.html(code);
       if (lang === "lab") return labHTML(code);
       const isTerm = lang === "terminal";
       const hlLang = isTerm ? "bash" : lang;
@@ -274,6 +276,7 @@
     termBtn.hidden = !course.terminal;
     tocBtn.hidden = false;
     window.ReactPlayground?.baglan(app);
+    window.PythonOyun?.baglan(app);
     document.querySelector(".side .current")?.scrollIntoView({ block: "center" });
   }
 

@@ -62,5 +62,13 @@ export default function App() { ... }
 ````
 Canlı React oyun alanı (assets/playground.js): düzenlenebilir kod + önizleme + konsol. React 19 esm.sh'tan, JSX/TypeScript Babel ile tarayıcıda derlenir, `export default` bileşen çizilir, çıplak paket importları (`zustand` gibi) esm.sh'a yönlendirilir.
 
+````markdown
+```python
+for i in range(3):
+    print("Merhaba", i)
+```
+````
+Canlı Python oyun alanı: düzenlenebilir kod, çıktı, `input()` (tarayıcının soru kutusuyla) ve `turtle` çizimleri. Python, Pyodide ile browser'da çalışır (`assets/python.js`, Python tarafı `assets/python-oyun.py`). Çalışmayan, sadece gösterilen Python örneği için ```` ```py ```` kullan.
+
 - `> **Dikkat:** ...` ile başlayan alıntılar sarı uyarı kutusu olur.
 - `<details><summary>Cevaplar</summary> ... </details>` gizlenebilir cevaplar içindir.

@@ -144,6 +144,27 @@ a.card:hover { border-color: var(--accent); }
 .pg-konsol .pg-error { color: var(--bad); }
 .pg-konsol .pg-warn { color: #ca8a04; }
 
+/* Python oyun alanı */
+.pyoyun { margin: 0 0 18px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.pyoyun .pg-ust button.run { background: #15803d; border-color: #15803d; }
+.pyoyun .pg-ust button:disabled { opacity: .6; cursor: progress; }
+.pyoyun textarea {
+  display: block; width: 100%; min-height: 90px; resize: vertical; border: 0; outline: none; margin: 0;
+  padding: 12px 14px; background: var(--code-bg); color: var(--code-text); font-family: var(--mono); font-size: 15px;
+  line-height: 1.55; tab-size: 4; white-space: pre; overflow: auto;
+}
+.pyoyun [hidden] { display: none !important; }
+.py-sonuc { border-top: 1px solid var(--border); background: var(--surface-2); }
+.py-cikti { margin: 0; padding: 10px 14px; max-height: 320px; overflow: auto; font-family: var(--mono); font-size: 14.5px;
+  white-space: pre-wrap; word-break: break-word; color: var(--text); background: transparent; }
+.py-cikti.bos { color: var(--muted); font-family: inherit; font-size: 13.5px; }
+.py-hata { padding: 10px 14px; background: var(--bad-soft); border-top: 1px solid var(--border); font-size: 14.5px; }
+.py-hata strong { display: block; font-weight: 600; }
+.py-hata .py-satir { margin-top: 4px; }
+.py-hata small { display: block; margin-top: 4px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.py-tuval { display: block; width: 100%; max-width: 400px; aspect-ratio: 1; margin: 10px auto; border-radius: 8px;
+  border: 1px solid var(--border); background: #fff; }
+
 /* Quiz */
 .quiz { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 18px; }
 .quiz .q { font-weight: 600; margin-bottom: 8px; }
