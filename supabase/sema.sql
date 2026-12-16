@@ -54,3 +54,6 @@ create policy "kendi yöneticiliğini görür" on public.yoneticiler
 
 revoke all on public.yoneticiler from anon, authenticated;
 grant select on public.yoneticiler to authenticated;
+-- Edge Function (supabase/functions/davet) yetki kontrolünü secret key ile, yani service_role olarak yapar.
+-- Yeni Supabase projelerinde tablolar service_role'e otomatik açılmadığı için izni açıkça veriyoruz.
+grant select on public.yoneticiler to service_role;
