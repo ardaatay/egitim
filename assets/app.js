@@ -39,7 +39,7 @@
     const next = dark ? "light" : "dark"; applyTheme(next); store.set("egitim.theme", next);
   });
 
-  termBtn.addEventListener("click", () => window.LinuxTerminal.open());
+  termBtn.addEventListener("click", () => window.LinuxTerminal.toggle());
 
   // ---------- Markdown ----------
   // Özel kod blokları:
@@ -187,8 +187,57 @@
       <nav>${chapters}</nav></aside>`;
   }
 
-  const withSidebar = (id, course, currentId, content) =>
-    `<div class="layout">${sidebarHTML(id, course, currentId)}<div class="content">${content}</div></div>`;
+  const withSidebar = (id, course, currentId, content, otoc = false) => {
+    app.classList.add("has-side");
+    return `<div class="layout${otoc ? " has-otoc" : ""}">${sidebarHTML(id, course, currentId)}<div class="content">${content}</div>${
+      otoc ? '<aside class="otoc" id="otoc" aria-label="Bu sayfada"></aside>' : ""}</div>`;
+  };
+
+  // ---------- sağ sütun: "Bu sayfada" (ders başlıkları) + okuma ilerlemesi ----------
+  const slug = (t) => t.toLocaleLowerCase("tr").replace(/[ıİ]/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "bolum";
+  let gozlemci = null;
+  function sayfaBasliklari() {
+    gozlemci?.disconnect(); gozlemci = null;
+    const otoc = document.getElementById("otoc");
+    const basliklar = [...app.querySelectorAll(".prose > h2, .prose > h3")];
+    const kullanilan = new Set();
+    basliklar.forEach((h) => {
+      let id = slug(h.textContent), n = 2;
+      while (kullanilan.has(id) || (document.getElementById(id) && document.getElementById(id) !== h)) id = slug(h.textContent) + "-" + n++;
+      kullanilan.add(id); h.id = id;
+      h.insertAdjacentHTML("beforeend", ` <a class="baslik-baglanti" href="#" data-hedef="${id}" aria-label="Bu bölüme bağlantı">#</a>`);
+    });
+    if (!otoc) return;
+    if (basliklar.length < 2) { otoc.remove(); app.querySelector(".layout")?.classList.remove("has-otoc"); return; }
+    otoc.innerHTML = `<strong>Bu sayfada</strong><nav>${basliklar.map((h) =>
+      `<a href="#" data-hedef="${h.id}" class="${h.tagName === "H3" ? "alt" : ""}">${esc(h.firstChild.textContent.trim())}</a>`).join("")}</nav>`;
+    const linkler = new Map([...otoc.querySelectorAll("a")].map((a) => [a.dataset.hedef, a]));
+    const gorunen = new Set();
+    gozlemci = new IntersectionObserver((kayitlar) => {
+      kayitlar.forEach((k) => (k.isIntersecting ? gorunen.add(k.target.id) : gorunen.delete(k.target.id)));
+      // Ekrandaki ilk başlık; hiçbiri görünmüyorsa üstte kalan son başlık
+      let aktif = basliklar.find((h) => gorunen.has(h.id));
+      if (!aktif) aktif = [...basliklar].reverse().find((h) => h.getBoundingClientRect().top < 120);
+      linkler.forEach((a, id) => a.classList.toggle("aktif", id === aktif?.id));
+    }, { rootMargin: "-64px 0px -55% 0px" });
+    basliklar.forEach((h) => gozlemci.observe(h));
+  }
+  // Hash yönlendirmeyi bozmadan başlığa git
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-hedef]"); if (!a) return;
+    e.preventDefault();
+    const h = document.getElementById(a.dataset.hedef);
+    h?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+  const ilerlemeCubugu = document.querySelector("#readProgress span");
+  function okumaIlerlemesi() {
+    const art = app.querySelector("article.lesson");
+    if (!art) { ilerlemeCubugu.style.width = "0"; return; }
+    const r = art.getBoundingClientRect(), toplam = r.height - window.innerHeight + 80;
+    ilerlemeCubugu.style.width = (toplam > 0 ? Math.min(100, Math.max(0, (-r.top + 80) / toplam * 100)) : 100) + "%";
+  }
+  window.addEventListener("scroll", () => requestAnimationFrame(okumaIlerlemesi), { passive: true });
 
   // ---------- sayfalar ----------
   function setCrumbs(parts) {
@@ -202,8 +251,8 @@
     const last = window.Ilerleme.sonDers();
     let cont = "";
     if (last) {
-      cont = `<a class="continue" href="#/${esc(last.course)}/${esc(last.lesson)}"><span style="font-size:26px">📖</span>
-        <span><small>Kaldığın yerden devam et</small><strong>${esc(last.title)}</strong></span></a>`;
+      cont = `<a class="continue" href="#/${esc(last.course)}/${esc(last.lesson)}"><span class="continue-ikon">📖</span>
+        <span><small>Kaldığın yerden devam et</small><strong>${esc(last.title)}</strong></span><span class="continue-ok">→</span></a>`;
     }
     const cards = await Promise.all(courses.map(async (c) => {
       if (c.status === "soon") {
@@ -216,10 +265,13 @@
       } catch (_) {}
       const pct = total ? Math.round((finished / total) * 100) : 0;
       return `<a class="card" href="#/${esc(c.id)}"><span class="emoji">${c.icon}</span><h2>${esc(c.title)}</h2><p>${esc(c.description)}</p>
-        <div class="bar"><span style="width:${pct}%"></span></div><small style="color:var(--muted)">${finished}/${total} ders</small></a>`;
+        <div class="card-alt"><div class="bar"><span style="width:${pct}%"></span></div><small>${finished}/${total} ders${pct ? ` · %${pct}` : ""}</small></div></a>`;
     }));
-    app.innerHTML = `<div class="wide"><section class="hero"><h1>Ne öğreniyoruz bugün?</h1>
-      <p>Okuyarak ilerle, komutları hemen yanındaki terminalde dene.</p></section>${cont}<div class="grid">${cards.join("")}</div></div>`;
+    const acik = courses.filter((c) => c.status !== "soon").length;
+    app.innerHTML = `<div class="wide"><section class="hero"><div><h1>Ne öğreniyoruz bugün?</h1>
+      <p>Okuyarak ilerle, komutları hemen yanındaki terminalde dene.</p></div>
+      <dl class="istatistik"><div><dt>Kurs</dt><dd>${acik}</dd></div><div><dt>Tamamlanan ders</dt><dd>${done.size}</dd></div></dl></section>
+      ${cont}<h2 class="bolum-baslik">Kurslar</h2><div class="grid">${cards.join("")}</div></div>`;
   }
 
   async function coursePage(id) {
@@ -235,7 +287,7 @@
       return `<section class="chapter-card"><h2>${esc(ch.title)}</h2>${ch.summary ? `<p>${esc(ch.summary)}</p>` : ""}
         <small>${ready.length ? `${fin}/${ready.length} ders tamamlandı` : "yakında"}${ch.lessons.length > ready.length && ready.length ? ` · ${ch.lessons.length - ready.length} ders yolda` : ""}</small></section>`;
     }).join("");
-    const content = `<div class="wrap"><div class="course-head"><span style="font-size:34px">${course.icon || ""}</span><h1>${esc(course.title)}</h1>
+    const content = `<div class="wrap"><div class="course-head"><span class="course-ikon">${course.icon || ""}</span><h1>${esc(course.title)}</h1>
       <p>${esc(course.description || "")}</p>
       ${firstOpen ? `<a class="btn primary" href="#/${esc(id)}/${esc(firstOpen.id)}">${started ? "Devam et" : "Başla"}: ${esc(firstOpen.title)} →</a>` : ""}</div>
       ${course.intro ? `<div class="prose" style="margin-top:20px">${renderMarkdown(course.intro)}</div>` : ""}
@@ -265,7 +317,8 @@
         <button class="btn ${isDone ? "ok" : ""}" id="doneBtn" type="button">${isDone ? "✓ Tamamlandı" : "Tamamladım"}</button>
         ${next ? `<a class="btn primary next" href="#/${esc(id)}/${esc(next.id)}" id="nextBtn">Sonraki: ${esc(next.title)} →</a>`
                : `<a class="btn primary next" href="#/${esc(id)}">Kursa dön</a>`}
-      </div></article>`);
+      </div></article>`, true);
+    sayfaBasliklari();
     document.getElementById("doneBtn").addEventListener("click", (e) => {
       const now = !doneSet().has(key); setDone(key, now);
       e.currentTarget.classList.toggle("ok", now); e.currentTarget.textContent = now ? "✓ Tamamlandı" : "Tamamladım";
@@ -405,6 +458,7 @@
 
   async function route() {
     termBtn.hidden = true; tocBtn.hidden = true; closeToc();
+    app.classList.remove("has-side"); gozlemci?.disconnect();
     await window.Uyelik.hazir;            // giriş bağlantısındaki #access_token=... önce işlenip temizlenmeli
     if (/access_token=|refresh_token=|error_description=/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/");
     const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
@@ -420,6 +474,7 @@
       app.innerHTML = `<div class="wrap empty"><p>Sayfa açılamadı: ${esc(err.message)}</p><p><a href="#/">Ana sayfaya dön</a></p></div>`;
     }
     window.scrollTo(0, 0);
+    okumaIlerlemesi();
     app.focus({ preventScroll: true });
   }
 
