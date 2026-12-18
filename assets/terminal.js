@@ -128,8 +128,35 @@
     if (ready) raw(text); else { queue.push(text); boot(); }
   }
 
-  function open() { panel.hidden = false; boot(); setTimeout(() => input.focus({ preventScroll: true }), 50); }
-  function close() { panel.hidden = true; }
+  // Panel sağa yaslanır; açıkken sayfa içeriği onun genişliği kadar daralır (metnin üzerini kapatmaz).
+  const root = document.documentElement, termBtn = $("termBtn");
+  const GEN_ANAHTAR = "egitim.terminalGenislik";
+  const sinirla = (w) => Math.round(Math.max(340, Math.min(w, window.innerWidth * 0.7)));
+  function genislikUygula(w) { root.style.setProperty("--term-w", sinirla(w) + "px"); }
+  genislikUygula(Number(localStorage.getItem(GEN_ANAHTAR)) || 560);
+  function durumYaz(acik) {
+    document.body.classList.toggle("term-open", acik);
+    if (termBtn) termBtn.setAttribute("aria-pressed", String(acik));
+  }
+
+  function open() { panel.hidden = false; durumYaz(true); boot(); setTimeout(() => input.focus({ preventScroll: true }), 50); }
+  function close() { panel.hidden = true; durumYaz(false); }
+  function toggle() { if (panel.hidden) open(); else close(); }
+
+  // Sol kenardaki tutamaçla genişlik ayarı (fare ve dokunmatik)
+  const grip = $("termGrip");
+  grip.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    panel.classList.remove("big"); document.body.classList.add("term-resizing");
+    const hareket = (ev) => genislikUygula(window.innerWidth - ev.clientX);
+    const birak = () => {
+      grip.removeEventListener("pointermove", hareket); grip.removeEventListener("pointerup", birak); grip.removeEventListener("pointercancel", birak);
+      document.body.classList.remove("term-resizing");
+      localStorage.setItem(GEN_ANAHTAR, parseInt(getComputedStyle(root).getPropertyValue("--term-w"), 10));
+    };
+    grip.addEventListener("pointermove", hareket); grip.addEventListener("pointerup", birak); grip.addEventListener("pointercancel", birak);
+  });
+  window.addEventListener("resize", () => genislikUygula(Number(localStorage.getItem(GEN_ANAHTAR)) || 560));
 
   async function reset() {
     if (emulator) { try { await emulator.destroy(); } catch (_) {} emulator = null; }
@@ -171,7 +198,7 @@
   out.addEventListener("click", () => { if (!getSelection().toString()) input.focus({ preventScroll: true }); });
 
   window.LinuxTerminal = {
-    open, close,
+    open, close, toggle,
     run(cmd) { open(); send(cmd.replace(/\n+$/, "") + "\n"); },
   };
 })();
