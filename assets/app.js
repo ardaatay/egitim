@@ -268,10 +268,19 @@
         <div class="card-alt"><div class="bar"><span style="width:${pct}%"></span></div><small>${finished}/${total} ders${pct ? ` · %${pct}` : ""}</small></div></a>`;
     }));
     const acik = courses.filter((c) => c.status !== "soon").length;
+    // index.json'daki "grup" alanına göre başlıklar; sıra dosyadaki ilk görünüş sırasıdır.
+    const gruplar = [];
+    courses.forEach((c, i) => {
+      const ad = c.grup || "Kurslar";
+      let g = gruplar.find((x) => x.ad === ad);
+      if (!g) gruplar.push((g = { ad, kartlar: [] }));
+      g.kartlar.push(cards[i]);
+    });
+    const bolumler = gruplar.map((g) => `<h2 class="bolum-baslik">${esc(g.ad)}</h2><div class="grid">${g.kartlar.join("")}</div>`).join("");
     app.innerHTML = `<div class="wide"><section class="hero"><div><h1>Ne öğreniyoruz bugün?</h1>
       <p>Okuyarak ilerle, komutları hemen yanındaki terminalde dene.</p></div>
       <dl class="istatistik"><div><dt>Kurs</dt><dd>${acik}</dd></div><div><dt>Tamamlanan ders</dt><dd>${done.size}</dd></div></dl></section>
-      ${cont}<h2 class="bolum-baslik">Kurslar</h2><div class="grid">${cards.join("")}</div></div>`;
+      ${cont}${bolumler}</div>`;
   }
 
   async function coursePage(id) {
