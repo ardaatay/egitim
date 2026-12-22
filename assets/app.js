@@ -26,6 +26,15 @@
   const fetchJSON = async (url) => JSON.parse(await fetchText(url));
 
   const flatLessons = (course) => course.chapters.flatMap((ch) => ch.lessons.map((l) => ({ ...l, chapter: ch.title })));
+  // "tur": "okuma" olan alanlarda ders yerine yazı denir; "renk" alanı sayfanın vurgu rengini belirler
+  const birim = (c) => (c.tur === "okuma" ? "yazı" : "ders");
+  const renkVer = (c) => {
+    const gecerli = /^#[0-9a-f]{6}$/i;
+    app.classList.toggle("okuma", c?.tur === "okuma");
+    for (const [ad, deger] of [["--renk", c?.renk], ["--renk2", c?.renk2]]) {
+      if (gecerli.test(deger || "")) app.style.setProperty(ad, deger); else app.style.removeProperty(ad);
+    }
+  };
   const minutes = (md) => Math.max(1, Math.round(md.split(/\s+/).length / 180));
 
   // ---------- tema ----------
@@ -46,6 +55,7 @@
   //   ```terminal   -> "Terminalde çalıştır" düğmeli komut
   //   ```quiz       -> çoktan seçmeli soru (aşağıdaki biçim)
   //   ```python     -> tarayıcıda çalışan, düzenlenebilir Python (assets/python.js); çalışmayan örnek için ```py
+  //   ```gorsel, video, kutu, zaman, sayi, soz -> okuma alanı blokları (assets/okuma.js)
   //   ```lab        -> dış laboratuvar bağlantısı: 1. satır başlık, 2. satır URL, kalan açıklama
   // Alıntı "> **Dikkat:**" ile başlıyorsa uyarı rengiyle gösterilir.
   function renderMarkdown(md) {
@@ -56,6 +66,7 @@
       if (lang === "react") return playgroundHTML(code);
       if (lang === "python" && window.PythonOyun) return window.PythonOyun.html(code);
       if (lang === "lab") return labHTML(code);
+      if (window.OkumaBloklari?.turler.has(lang)) return window.OkumaBloklari.html(lang, code);
       const isTerm = lang === "terminal";
       const hlLang = isTerm ? "bash" : lang;
       let body;
@@ -183,7 +194,7 @@
         <small>${chReady.length ? `${chDone}/${chReady.length}` : "yakında"}</small></summary><ul>${items}</ul></details>`;
     }).join("");
     return `<aside class="side" id="side"><a class="side-title" href="#/${esc(id)}">${course.icon || ""} ${esc(course.title)}</a>
-      <div class="side-progress"><div class="bar"><span style="width:${pct}%"></span></div><small>%${pct} · ${fin}/${ready.length} ders</small></div>
+      <div class="side-progress"><div class="bar"><span style="width:${pct}%"></span></div><small>%${pct} · ${fin}/${ready.length} ${birim(course)}</small></div>
       <nav>${chapters}</nav></aside>`;
   }
 
@@ -264,10 +275,12 @@
         const ls = flatLessons(course).filter((l) => !l.draft); total = ls.length; finished = ls.filter((l) => done.has(c.id + "/" + l.id)).length;
       } catch (_) {}
       const pct = total ? Math.round((finished / total) * 100) : 0;
-      return `<a class="card" href="#/${esc(c.id)}"><span class="emoji">${c.icon}</span><h2>${esc(c.title)}</h2><p>${esc(c.description)}</p>
-        <div class="card-alt"><div class="bar"><span style="width:${pct}%"></span></div><small>${finished}/${total} ders${pct ? ` · %${pct}` : ""}</small></div></a>`;
+      const renkli = c.tur === "okuma" && [c.renk, c.renk2].every((x) => /^#[0-9a-f]{6}$/i.test(x || ""));
+      return `<a class="card${renkli ? " renkli" : ""}"${renkli ? ` style="--renk:${c.renk};--renk2:${c.renk2}"` : ""} href="#/${esc(c.id)}"><span class="emoji">${c.icon}</span><h2>${esc(c.title)}</h2><p>${esc(c.description)}</p>
+        <div class="card-alt"><div class="bar"><span style="width:${pct}%"></span></div><small>${finished}/${total} ${birim(c)}${pct ? ` · %${pct}` : ""}</small></div></a>`;
     }));
-    const acik = courses.filter((c) => c.status !== "soon").length;
+    const acik = courses.filter((c) => c.status !== "soon" && c.tur !== "okuma").length;
+    const okuma = courses.filter((c) => c.status !== "soon" && c.tur === "okuma").length;
     // index.json'daki "grup" alanına göre başlıklar; sıra dosyadaki ilk görünüş sırasıdır.
     const gruplar = [];
     courses.forEach((c, i) => {
@@ -279,7 +292,7 @@
     const bolumler = gruplar.map((g) => `<h2 class="bolum-baslik">${esc(g.ad)}</h2><div class="grid">${g.kartlar.join("")}</div>`).join("");
     app.innerHTML = `<div class="wide"><section class="hero"><div><h1>Ne öğreniyoruz bugün?</h1>
       <p>Okuyarak ilerle, komutları hemen yanındaki terminalde dene.</p></div>
-      <dl class="istatistik"><div><dt>Kurs</dt><dd>${acik}</dd></div><div><dt>Tamamlanan ders</dt><dd>${done.size}</dd></div></dl></section>
+      <dl class="istatistik"><div><dt>Kurs</dt><dd>${acik}</dd></div>${okuma ? `<div><dt>Okuma alanı</dt><dd>${okuma}</dd></div>` : ""}<div><dt>Tamamlanan ders</dt><dd>${done.size}</dd></div></dl></section>
       ${cont}${bolumler}</div>`;
   }
 
@@ -294,14 +307,17 @@
       const ready = ch.lessons.filter((l) => !l.draft);
       const fin = ready.filter((l) => done.has(id + "/" + l.id)).length;
       return `<section class="chapter-card"><h2>${esc(ch.title)}</h2>${ch.summary ? `<p>${esc(ch.summary)}</p>` : ""}
-        <small>${ready.length ? `${fin}/${ready.length} ders tamamlandı` : "yakında"}${ch.lessons.length > ready.length && ready.length ? ` · ${ch.lessons.length - ready.length} ders yolda` : ""}</small></section>`;
+        <small>${ready.length ? `${fin}/${ready.length} ${birim(course)} tamamlandı` : "yakında"}${ch.lessons.length > ready.length && ready.length ? ` · ${ch.lessons.length - ready.length} ${birim(course)} yolda` : ""}</small></section>`;
     }).join("");
-    const content = `<div class="wrap"><div class="course-head"><span class="course-ikon">${course.icon || ""}</span><h1>${esc(course.title)}</h1>
+    const kapak = course.kapak && window.OkumaBloklari ? window.OkumaBloklari.html("gorsel", JSON.stringify(course.kapak)) : "";
+    const content = `<div class="wrap"><div class="course-head">${kapak}<span class="course-ikon">${course.icon || ""}</span><h1>${esc(course.title)}</h1>
       <p>${esc(course.description || "")}</p>
       ${firstOpen ? `<a class="btn primary" href="#/${esc(id)}/${esc(firstOpen.id)}">${started ? "Devam et" : "Başla"}: ${esc(firstOpen.title)} →</a>` : ""}</div>
       ${course.intro ? `<div class="prose" style="margin-top:20px">${renderMarkdown(course.intro)}</div>` : ""}
       <div class="chapters">${chapters}</div></div>`;
+    renkVer(course);
     app.innerHTML = withSidebar(id, course, null, content);
+    window.OkumaBloklari?.baglan(app, id);
     termBtn.hidden = !course.terminal;
     tocBtn.hidden = false;
   }
@@ -318,14 +334,15 @@
     window.Ilerleme.sonDersYaz({ course: id, lesson: lesson.id, title: course.title + " · " + lesson.title });
     const body = md.replace(/\r\n/g, "\n").replace(/^#[ \t]+[^\n]*\n/, ""); // başlığı biz basıyoruz
     const isDone = doneSet().has(key);
+    renkVer(course);
     app.innerHTML = withSidebar(id, course, lesson.id, `<article class="wrap lesson"><span class="badge">${esc(lesson.chapter)}</span>
-      <h1>${esc(lesson.title)}</h1><div class="sub">Ders ${i + 1}/${all.length} · yaklaşık ${minutes(md)} dk okuma</div>
+      <h1>${esc(lesson.title)}</h1><div class="sub">${course.tur === "okuma" ? "Yazı" : "Ders"} ${i + 1}/${all.length} · yaklaşık ${minutes(md)} dk okuma</div>
       <div class="prose">${renderMarkdown(body)}</div>
       <div class="lesson-foot">
         ${prev ? `<a class="btn" href="#/${esc(id)}/${esc(prev.id)}">← Önceki</a>` : ""}
         <button class="btn ${isDone ? "ok" : ""}" id="doneBtn" type="button">${isDone ? "✓ Tamamlandı" : "Tamamladım"}</button>
         ${next ? `<a class="btn primary next" href="#/${esc(id)}/${esc(next.id)}" id="nextBtn">Sonraki: ${esc(next.title)} →</a>`
-               : `<a class="btn primary next" href="#/${esc(id)}">Kursa dön</a>`}
+               : `<a class="btn primary next" href="#/${esc(id)}">${course.tur === "okuma" ? "Okuma alanına dön" : "Kursa dön"}</a>`}
       </div></article>`, true);
     sayfaBasliklari();
     document.getElementById("doneBtn").addEventListener("click", (e) => {
@@ -339,6 +356,7 @@
     tocBtn.hidden = false;
     window.ReactPlayground?.baglan(app);
     window.PythonOyun?.baglan(app);
+    window.OkumaBloklari?.baglan(app, id);
     document.querySelector(".side .current")?.scrollIntoView({ block: "center" });
   }
 
@@ -467,7 +485,7 @@
 
   async function route() {
     termBtn.hidden = true; tocBtn.hidden = true; closeToc();
-    app.classList.remove("has-side"); gozlemci?.disconnect();
+    app.classList.remove("has-side"); renkVer(null); gozlemci?.disconnect();
     await window.Uyelik.hazir;            // giriş bağlantısındaki #access_token=... önce işlenip temizlenmeli
     if (/access_token=|refresh_token=|error_description=/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/");
     const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
