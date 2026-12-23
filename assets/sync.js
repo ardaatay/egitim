@@ -94,7 +94,7 @@
   };
 
   // ---------- korumalı içerik ----------
-  const icerikOnbellegi = new Map();
+  const icerikOnbellegi = new Map(), dosyaOnbellegi = new Map();
   window.Icerik = {
     async metin(yol) {                                   // yol: "docker/course.json" gibi (kovaya göre)
       if (icerikOnbellegi.has(yol)) return icerikOnbellegi.get(yol);
@@ -107,6 +107,18 @@
       const t = await data.text();
       icerikOnbellegi.set(yol, t);
       return t;
+    },
+    async dosya(yol) {                                   // görseller: korumalı kovadan indirilir, sayfada blob adresiyle gösterilir
+      if (!dosyaOnbellegi.has(yol)) {
+        if (!kullanici) { const e = new Error("Giriş gerekli"); e.girisGerekli = true; throw e; }
+        const istek = sb.storage.from(KOVA).download(yol).then(({ data, error }) => {
+          if (error) throw new Error(`${yol} okunamadı: ${error.message}`);
+          return URL.createObjectURL(yol.endsWith(".svg") ? new Blob([data], { type: "image/svg+xml" }) : data);
+        });
+        dosyaOnbellegi.set(yol, istek);
+        istek.catch(() => dosyaOnbellegi.delete(yol));   // geçici hatada tekrar denenebilsin
+      }
+      return dosyaOnbellegi.get(yol);
     },
   };
 
